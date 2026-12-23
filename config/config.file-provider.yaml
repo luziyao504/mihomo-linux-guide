@@ -1,0 +1,57 @@
+# ============================================================================
+# 离线方案：type: file —— 不依赖 mihomo 自己的 DNS，用 curl 把订阅下到本地
+# 适用：机器 DNS 异常、订阅域名被拦、或想完全掌控更新时机
+# 配套：scripts/update-subscription.sh 负责刷新 providers/sub1.yaml
+# ============================================================================
+mixed-port: 7890
+allow-lan: true
+bind-address: "*"
+mode: rule
+log-level: info
+ipv6: false
+
+external-controller: 127.0.0.1:9090
+secret: ""
+
+dns:
+  enable: true
+  ipv6: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  default-nameserver:
+    - 223.5.5.5
+  nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  proxy-server-nameserver:
+    - 223.5.5.5
+
+proxy-providers:
+  sub1:
+    type: file                        # 只读本地文件，不联网拉取
+    path: ./providers/sub1.yaml
+    health-check:
+      enable: true
+      url: https://www.gstatic.com/generate_204
+      interval: 300
+
+proxy-groups:
+  - name: AUTO
+    type: url-test
+    use:
+      - sub1
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+  - name: PROXY
+    type: select
+    proxies:
+      - AUTO
+    use:
+      - sub1
+
+rules:
+  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+  - MATCH,PROXY

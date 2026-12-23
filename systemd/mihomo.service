@@ -1,0 +1,26 @@
+# ============================================================================
+# systemd 单元模板：mihomo
+# 默认【不随开机自启】，需手动执行一次：
+#   sudo systemctl enable --now mihomo
+# install.sh 会把它复制到 /etc/systemd/system/mihomo.service，
+# 并把 ExecStart 里的配置目录替换成你指定的 --config-dir。
+# ============================================================================
+[Unit]
+Description=mihomo Daemon (Clash Meta kernel)
+Documentation=https://wiki.metacubex.one/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/mihomo -d /etc/mihomo
+Restart=always
+RestartSec=5
+LimitNOFILE=1000000
+# 若需要 TUN 模式，取消下面注释（需要 root + /dev/net/tun）
+# AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+# CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+# NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

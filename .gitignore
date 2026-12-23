@@ -1,0 +1,23 @@
+# 本地真实配置与凭据（含订阅 token）
+config.yaml
+config.yaml.bak
+config.yaml.bak.*
+*.token
+.env
+.env.local
+
+# mihomo 运行产物
+providers/
+*.metadb
+*.mmdb
+cache.db
+cache.db-*
+*.log
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+__pycache__/
+*.pyc

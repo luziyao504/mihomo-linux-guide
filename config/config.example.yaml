@@ -1,0 +1,90 @@
+# ============================================================================
+# mihomo 配置示例 —— URL 订阅（proxy-providers）版
+# 用法：复制为 $HOME/.config/mihomo/config.yaml 或 /etc/mihomo/config.yaml
+#      把 proxy-providers.sub1.url 换成你自己的订阅地址，然后：
+#      mihomo -d <配置目录> -t     # 先校验语法
+# ============================================================================
+
+# ---------------------------- 基础监听 --------------------------------------
+mixed-port: 7890            # HTTP + SOCKS5 混合端口（浏览器/curl 都填这个）
+allow-lan: true             # 允许局域网其他设备连接；仅本机用可改 false
+bind-address: "*"           # 监听所有网卡；只给本机用改成 127.0.0.1
+mode: rule                  # 规则模式：rule / global / direct
+log-level: info             # silent / error / warning / info / debug
+ipv6: false                 # 出口禁用 IPv6（机器无 IPv6 时务必 false）
+unified-delay: true         # 统一延迟测量口径
+tcp-concurrent: true        # 并发尝试多个节点，提升建连成功率
+
+# ---------------------------- 控制面板 / API --------------------------------
+external-controller: 127.0.0.1:9090   # RESTful API，面板与脚本都靠它
+secret: ""                            # 非空则请求需带 Authorization: Bearer <secret>
+
+# ---------------------------- DNS -------------------------------------------
+# 关键点：
+#   1) default-nameserver 必须是纯 IP，用来引导解析 DoH 域名；
+#   2) nameserver 用纯 IP 或 DoH，别写域名；
+#   3) proxy-server-nameserver 专门解析「订阅域名 / 节点服务器域名」，走直连；
+#   4) 机器没有 IPv6 时必须 ipv6: false + dns.ipv6: false，否则会卡 AAAA 查询。
+dns:
+  enable: true
+  ipv6: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  default-nameserver:              # 引导 DNS（纯 IP）
+    - 223.5.5.5
+    - 119.29.29.29
+  nameserver:                      # 普通域名解析：国内机器用国内 DNS
+    - https://223.5.5.5/dns-query
+    - https://120.53.53.53/dns-query
+  proxy-server-nameserver:         # 解析订阅/节点域名（直连，不走代理）
+    - 223.5.5.5
+    - 119.29.29.29
+  fallback:                        # 国外机器把上面换成 1.1.1.1 / 8.8.8.8 更稳
+    - https://1.1.1.1/dns-query
+    - https://8.8.8.8/dns-query
+
+# ---------------------------- 订阅（URL 导入） ------------------------------
+# type: http 表示由 mihomo 自己按 interval 定时拉取，并缓存到 path。
+# 订阅返回的必须是 Clash 格式（顶层含 proxies:）。
+proxy-providers:
+  sub1:
+    type: http
+    url: "https://example.com/api/v1/client/subscribe?token=YOUR_TOKEN&flag=clash"
+    path: ./providers/sub1.yaml       # 相对 -d 指定的目录
+    interval: 3600                    # 自动更新间隔（秒），0 表示不自动更新
+    proxy: DIRECT                     # 拉订阅时走的出站，直连即可
+    # 过滤掉订阅里的信息占位节点（剩余流量 / 到期时间这类）
+    exclude-filter: "剩余|流量|到期|重置|套餐|官网|防失联|客服|订阅|网址|续费|过期"
+    # 如果想只保留部分地区，可用 filter（与 exclude-filter 互不冲突）：
+    # filter: "(?i)香港|台湾|日本|新加坡|美国|韩国"
+    health-check:                     # 节点健康检查
+      enable: true
+      url: https://www.gstatic.com/generate_204
+      interval: 300
+    override:                         # 给导入的节点统一追加/覆盖字段
+      udp: true
+
+# ---------------------------- 策略组 ----------------------------------------
+# AUTO 先定义，PROXY 的 proxies 里放 AUTO，这样默认选中 AUTO 而不是第一个节点。
+proxy-groups:
+  - name: AUTO
+    type: url-test                    # 自动测速选延迟最低
+    use:
+      - sub1
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50                     # 延迟差小于 50ms 不切换，减少抖动
+  - name: PROXY
+    type: select                      # 手动选择；默认第一项 AUTO
+    proxies:
+      - AUTO
+    use:
+      - sub1
+
+# ---------------------------- 规则 ------------------------------------------
+rules:
+  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+  - MATCH,PROXY                       # 其余全部走代理
