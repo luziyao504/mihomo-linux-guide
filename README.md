@@ -1,5 +1,7 @@
 # mihomo · Linux 部署指南（URL 订阅版）
 
+**简体中文** | [English](README.en.md)
+
 一套可直接复制、可复现的 **mihomo（原 Clash Meta 内核）在 Linux 上的安装、配置、启动、验证** 文档与脚本集合。
 重点覆盖「用订阅 URL 导入节点」（`proxy-providers`）这一最常见的用法，并给出 Linux 下更合适的替代工具选型对比。
 
@@ -9,7 +11,8 @@
 
 ```
 mihomo-linux-guide/
-├── README.md                      # 项目说明（本文件）
+├── README.md                      # 项目说明（本文件，中文）
+├── README.en.md                   # English overview
 ├── LICENSE                        # MIT 许可
 ├── .gitignore
 ├── Makefile                       # make install / verify / uninstall
